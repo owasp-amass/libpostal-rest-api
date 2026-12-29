@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"os/signal"
@@ -16,13 +15,8 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/owasp-amass/libpostal-rest-api/internal/libpostal"
+	"github.com/owasp-amass/libpostal-rest-api/internal/request"
 )
-
-type Request struct {
-	Address  string `json:"addr"`
-	Language string `json:"lang"`
-	Country  string `json:"country"`
-}
 
 func main() {
 	host := os.Getenv("POSTAL_SERVER_HOST")
@@ -39,7 +33,17 @@ func main() {
 	router.HandleFunc("/parse", ParserHandler).Methods("POST")
 
 	listenSpec := fmt.Sprintf("%s:%s", host, port)
-	s := &http.Server{Addr: listenSpec, Handler: router}
+	// every read and write has an end, so that a client that sends slowly,
+	// or never reads, does not hold a connection for good
+	s := &http.Server{
+		Addr:              listenSpec,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       time.Minute,
+		MaxHeaderBytes:    16 << 10,
+	}
 	go func() { _ = s.ListenAndServe() }()
 
 	stop := make(chan os.Signal, 1)
@@ -62,20 +66,11 @@ func HealthHandler(w http.ResponseWriter, r *http.Request) {
 func ParserHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
-	data, err := io.ReadAll(r.Body)
+	// the request is held to its bounds before the parser, which is C,
+	// is given any of it (internal/request)
+	req, status, err := request.Read(w, r)
 	if err != nil {
-		http.Error(w, "Failed to read the request", http.StatusBadRequest)
-		return
-	}
-
-	var req Request
-	if err := json.Unmarshal(data, &req); err != nil {
-		http.Error(w, "Failed to extract the request", http.StatusBadRequest)
-		return
-	}
-
-	if req.Address == "" {
-		http.Error(w, "An address must exist in the request", http.StatusBadRequest)
+		http.Error(w, err.Error(), status)
 		return
 	}
 

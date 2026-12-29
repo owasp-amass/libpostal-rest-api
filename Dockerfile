@@ -1,7 +1,7 @@
 # The versions are named, so an image built later differs in no more than the
 # fixes Alpine Linux makes to its packages: one release of it in both stages,
 # and a release of libpostal.
-FROM golang:1.27.3-alpine3.24 AS build
+FROM golang:1.27.5-alpine3.24 AS build
 RUN apk --no-cache add build-base autoconf automake curl libtool
 RUN apk --no-cache add pkgconfig git musl-dev libpostal-dev
 WORKDIR /go/src/github.com/owasp-amass/libpostal-rest-api
@@ -15,7 +15,10 @@ RUN apk --no-cache add libtool pkgconfig git musl-dev
 RUN apk --no-cache --update upgrade
 COPY --from=build /go/bin/post_serv /bin/post_serv
 
-RUN git clone --depth 1 --branch v1.1.4 https://github.com/openvenues/libpostal.git /code/libpostal
+# The release is named by its tag and held to its commit: a tag can be
+# moved, and what is built here parses text someone else wrote.
+RUN git clone --depth 1 --branch v1.1.4 https://github.com/openvenues/libpostal.git /code/libpostal && \
+  [ "$(git -C /code/libpostal rev-parse HEAD)" = "ffafa3fcd687631955453df70906c53d5677ce9a" ]
 WORKDIR /code/libpostal
 RUN ./bootstrap.sh && \
   ./configure --datadir=/usr/share/libpostal $([ "$TARGETARCH" = "arm64" ] && echo "--disable-sse2" || echo "") && \

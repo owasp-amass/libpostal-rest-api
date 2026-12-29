@@ -1,0 +1,15 @@
+# Proposals of newer releases of what the postal service is built from: its
+# Go modules and the images its Dockerfile builds on, once a week.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  # A proposal to raise Go here is a reminder to raise it in go.mod with it.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
