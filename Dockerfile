@@ -6,7 +6,7 @@
 # the second builds the server against that build, and the last is the image
 # that runs: the server, the library and its data, and none of the compilers,
 # the build tools or the source they were used on.
-FROM alpine:3.24 AS libpostal
+FROM alpine:3.25 AS libpostal
 RUN apk --no-cache add bash ca-certificates
 RUN apk --no-cache add build-base autoconf automake curl
 RUN apk --no-cache add libtool pkgconfig git musl-dev
@@ -25,7 +25,7 @@ RUN ./bootstrap.sh && \
 RUN mkdir -p /runtime/usr/local/lib && \
   cp -a /usr/local/lib/libpostal.so* /runtime/usr/local/lib/
 
-FROM golang:1.27.5-alpine3.24 AS build
+FROM golang:1.27.5-alpine3.25 AS build
 RUN apk --no-cache add build-base pkgconfig git
 # The server is built against the libpostal it will run with.
 COPY --from=libpostal /usr/local/include/libpostal /usr/local/include/libpostal
@@ -35,7 +35,7 @@ WORKDIR /go/src/github.com/owasp-amass/libpostal-rest-api
 COPY . .
 RUN CGO_ENABLED=1 go install -v ./...
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk --no-cache add ca-certificates
 RUN apk --no-cache --update upgrade
 COPY --from=libpostal /runtime/ /
